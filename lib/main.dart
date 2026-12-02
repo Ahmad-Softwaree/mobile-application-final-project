@@ -1,39 +1,40 @@
 import 'package:flutter/material.dart';
-import 'data/categories.dart';
-import 'models/question.dart';
+import 'data/sample_data.dart';
+import 'models/expense.dart';
+import 'models/profile.dart';
 import 'screens/home_screen.dart';
-import 'screens/quiz_screen.dart';
-import 'screens/result_screen.dart';
+import 'screens/login_screen.dart';
+import 'screens/profile_screen.dart';
+import 'theme.dart';
 
 void main() {
-  runApp(const QuizApp());
+  runApp(const LegendExpenseApp());
 }
 
-class QuizApp extends StatelessWidget {
-  const QuizApp({super.key});
+class LegendExpenseApp extends StatelessWidget {
+  const LegendExpenseApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    const purple = Color(0xFF6C4DF6);
     return MaterialApp(
-      title: 'Quiz Master',
+      title: 'LegendExpense',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: purple),
-        scaffoldBackgroundColor: const Color(0xFFF6F4FF),
+        colorScheme: ColorScheme.fromSeed(seedColor: AppColors.purple),
+        scaffoldBackgroundColor: AppColors.background,
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFF6F4FF),
+          backgroundColor: AppColors.background,
           elevation: 0,
           centerTitle: true,
           titleTextStyle: TextStyle(
-              color: Color(0xFF2D2A4A),
+              color: AppColors.text,
               fontSize: 20,
               fontWeight: FontWeight.w800),
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
-            backgroundColor: purple,
+            backgroundColor: AppColors.purple,
             foregroundColor: Colors.white,
             textStyle:
                 const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
@@ -43,86 +44,90 @@ class QuizApp extends StatelessWidget {
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
-            foregroundColor: purple,
-            side: const BorderSide(color: purple, width: 2),
+            foregroundColor: AppColors.purple,
+            side: const BorderSide(color: AppColors.purple, width: 2),
+            minimumSize: const Size(0, 48),
             textStyle:
-                const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
             shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
         ),
       ),
-      home: const QuizRoot(),
+      home: const AppRoot(),
     );
   }
 }
 
-/// Which screen is currently shown.
-enum AppScreen { home, quiz, result }
+/// Which screen is shown.
+enum AppScreen { login, home, profile }
 
-/// Parent widget that owns the app state ("lifting state up").
-/// Children receive data and report events through callbacks.
-class QuizRoot extends StatefulWidget {
-  const QuizRoot({super.key});
+/// Parent widget that owns the app data (lifting state up).
+/// Screens get data and report events through callbacks.
+class AppRoot extends StatefulWidget {
+  const AppRoot({super.key});
 
   @override
-  State<QuizRoot> createState() => _QuizRootState();
+  State<AppRoot> createState() => _AppRootState();
 }
 
-class _QuizRootState extends State<QuizRoot> {
-  AppScreen _screen = AppScreen.home;
-  int _categoryIndex = 0;
-  int _bestScore = 0;
-  int _lastScore = 0;
-  List<String> _lastWrong = [];
-  List<Question> _questions = [];
+class _AppRootState extends State<AppRoot> {
+  AppScreen _screen = AppScreen.login;
+  Profile _profile = createDefaultProfile();
+  final List<Expense> _expenses = createSampleExpenses();
+  int _nextId = 100;
 
-  Category get _category => categories[_categoryIndex];
+  bool _login(String username, String password) {
+    if (username == _profile.username && password == _profile.password) {
+      setState(() => _screen = AppScreen.home);
+      return true;
+    }
+    return false;
+  }
 
-  void _startQuiz() {
+  void _addExpense(Expense e) {
     setState(() {
-      _questions = [..._category.questions]..shuffle();
-      _screen = AppScreen.quiz;
+      _expenses.add(Expense(
+        id: _nextId++,
+        title: e.title,
+        note: e.note,
+        amount: e.amount,
+        categoryId: e.categoryId,
+        date: e.date,
+      ));
     });
   }
 
-  void _finishQuiz(int score, List<String> wrong) {
+  void _updateExpense(Expense e) {
     setState(() {
-      _lastScore = score;
-      _lastWrong = wrong;
-      if (score > _bestScore) _bestScore = score;
-      _screen = AppScreen.result;
+      final index = _expenses.indexWhere((x) => x.id == e.id);
+      if (index != -1) _expenses[index] = e;
     });
+  }
+
+  void _deleteExpense(int id) {
+    setState(() => _expenses.removeWhere((x) => x.id == id));
   }
 
   @override
   Widget build(BuildContext context) {
-    // Conditional rendering of the current screen.
     switch (_screen) {
-      case AppScreen.quiz:
-        return QuizScreen(
-          // Key forces a fresh state for every new game.
-          key: UniqueKey(),
-          category: _category,
-          questions: _questions,
-          onFinished: _finishQuiz,
-          onQuit: () => setState(() => _screen = AppScreen.home),
-        );
-      case AppScreen.result:
-        return ResultScreen(
-          categoryName: _category.name,
-          score: _lastScore,
-          total: _questions.length,
-          wrong: _lastWrong,
-          onPlayAgain: _startQuiz,
-          onHome: () => setState(() => _screen = AppScreen.home),
+      case AppScreen.login:
+        return LoginScreen(onLogin: _login);
+      case AppScreen.profile:
+        return ProfileScreen(
+          profile: _profile,
+          onSave: (p) => setState(() => _profile = p),
+          onBack: () => setState(() => _screen = AppScreen.home),
         );
       case AppScreen.home:
         return HomeScreen(
-          selectedIndex: _categoryIndex,
-          bestScore: _bestScore,
-          onSelectCategory: (i) => setState(() => _categoryIndex = i),
-          onStart: _startQuiz,
+          expenses: _expenses,
+          onAdd: _addExpense,
+          onUpdate: _updateExpense,
+          onDelete: _deleteExpense,
+          onOpenProfile: () => setState(() => _screen = AppScreen.profile),
+          onLogout: () => setState(() => _screen = AppScreen.login),
         );
     }
   }

@@ -1,19 +1,27 @@
 import 'package:flutter/material.dart';
-import '../data/categories.dart';
-import '../widgets/category_card.dart';
+import '../models/expense.dart';
+import '../theme.dart';
+import '../widgets/expense_card.dart';
+import '../widgets/expense_form_dialog.dart';
+import '../widgets/filter_bar.dart';
+import '../widgets/summary_card.dart';
 
 class HomeScreen extends StatefulWidget {
-  final int selectedIndex;
-  final int bestScore;
-  final void Function(int index) onSelectCategory; // child -> parent
-  final VoidCallback onStart;
+  final List<Expense> expenses;
+  final void Function(Expense expense) onAdd;
+  final void Function(Expense expense) onUpdate;
+  final void Function(int id) onDelete;
+  final VoidCallback onOpenProfile;
+  final VoidCallback onLogout;
 
   const HomeScreen({
     super.key,
-    required this.selectedIndex,
-    required this.bestScore,
-    required this.onSelectCategory,
-    required this.onStart,
+    required this.expenses,
+    required this.onAdd,
+    required this.onUpdate,
+    required this.onDelete,
+    required this.onOpenProfile,
+    required this.onLogout,
   });
 
   @override
@@ -21,100 +29,126 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  bool _showRules = false;
+  // Filter values live here and are passed down to FilterBar.
+  int? _categoryId;
+  DateTime? _from;
+  DateTime? _to;
+
+  List<Expense> get _filtered {
+    final list = widget.expenses.where((e) {
+      if (_categoryId != null && e.categoryId != _categoryId) return false;
+      if (_from != null && e.date.isBefore(_from!)) return false;
+      if (_to != null && e.date.isAfter(_to!)) return false;
+      return true;
+    }).toList();
+    list.sort((a, b) => b.date.compareTo(a.date)); // newest first
+    return list;
+  }
+
+  Future<void> _addExpense() async {
+    final result = await showExpenseForm(context);
+    if (result != null) widget.onAdd(result);
+  }
+
+  Future<void> _editExpense(Expense expense) async {
+    final result = await showExpenseForm(context, expense: expense);
+    if (result != null) widget.onUpdate(result);
+  }
+
+  Future<void> _confirmDelete(Expense expense) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.6),
+      builder: (context) => AlertDialog(
+        title: const Text('Delete expense?'),
+        content: Text('"${expense.title}" will be removed.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete',
+                style: TextStyle(color: AppColors.red)),
+          ),
+        ],
+      ),
+    );
+    if (yes == true) widget.onDelete(expense.id);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final shown = _filtered;
+    final total = shown.fold<double>(0, (sum, e) => sum + e.amount);
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Quiz Master')),
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Image.asset('assets/images/logo.png',
-                    width: 110, height: 110),
-              ),
-              const SizedBox(height: 12),
-              const Center(
-                child: Text(
-                  'Test your knowledge!',
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Center(
-                child: Text(
-                  'Pick a category and answer 6 questions.',
-                  style: TextStyle(fontSize: 14, color: Color(0xFF7B7799)),
-                ),
-              ),
-              const SizedBox(height: 16),
-              // Conditional rendering: only show when a best score exists.
-              if (widget.bestScore > 0)
-                Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFF4D6),
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    child: Text(
-                      '🏆 Best score: ${widget.bestScore}',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 20),
-              const Text('Choose a category',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
-              // map() generates one card per category.
-              ...categories.asMap().entries.map(
-                    (entry) => CategoryCard(
-                      category: entry.value,
-                      selected: entry.key == widget.selectedIndex,
-                      onTap: () => widget.onSelectCategory(entry.key),
-                    ),
-                  ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: ElevatedButton(
-                  onPressed: widget.onStart,
-                  child: const Text('Start Quiz'),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Center(
-                child: TextButton(
-                  onPressed: () => setState(() => _showRules = !_showRules),
-                  child: Text(_showRules ? 'Hide rules' : 'How to play?'),
-                ),
-              ),
-              if (_showRules)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEFEAFF),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Text(
-                    '1. Choose a category.\n'
-                    '2. Tap the answer you think is right.\n'
-                    '3. Each correct answer gives 1 point.\n'
-                    '4. Questions and options are shuffled every time!',
-                    style: TextStyle(height: 1.6),
-                  ),
-                ),
-            ],
-          ),
+      appBar: AppBar(
+        leading: IconButton(
+          onPressed: widget.onOpenProfile,
+          icon: const Icon(Icons.account_circle,
+              size: 32, color: AppColors.purple),
         ),
+        title: const Text('LegendExpense'),
+        actions: [
+          IconButton(
+            onPressed: _addExpense,
+            icon: const Icon(Icons.add_circle,
+                size: 30, color: AppColors.purple),
+          ),
+          IconButton(
+            onPressed: widget.onLogout,
+            icon: const Icon(Icons.logout, color: AppColors.grey),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          SummaryCard(total: total, count: shown.length),
+          const SizedBox(height: 20),
+          const Text('Filters',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 10),
+          FilterBar(
+            categoryId: _categoryId,
+            from: _from,
+            to: _to,
+            onCategoryChanged: (id) => setState(() => _categoryId = id),
+            onFromChanged: (d) => setState(() => _from = d),
+            onToChanged: (d) => setState(() => _to = d),
+            onClear: () => setState(() {
+              _categoryId = null;
+              _from = null;
+              _to = null;
+            }),
+          ),
+          const SizedBox(height: 14),
+          const Text('Expenses',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 10),
+          // Conditional rendering: empty message or the list of cards.
+          if (shown.isEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 40),
+              alignment: Alignment.center,
+              child: const Text(
+                'No expenses found.\nTap + to add one.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.grey, height: 1.5),
+              ),
+            )
+          else
+            // map() builds one card per expense.
+            ...shown.map(
+              (e) => ExpenseCard(
+                expense: e,
+                onEdit: () => _editExpense(e),
+                onDelete: () => _confirmDelete(e),
+              ),
+            ),
+        ],
       ),
     );
   }
