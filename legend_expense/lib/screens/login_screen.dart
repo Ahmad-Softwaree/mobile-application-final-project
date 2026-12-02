@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme.dart';
 import '../widgets/app_text_field.dart';
 
@@ -41,11 +42,15 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               Image.asset('assets/images/logo.png', width: 110, height: 110),
               const SizedBox(height: 14),
-              const Text('LegendExpense',
-                  style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900)),
+              const Text(
+                'LegendExpense',
+                style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900),
+              ),
               const SizedBox(height: 4),
-              const Text('Track every penny you spend',
-                  style: TextStyle(color: AppColors.grey)),
+              const Text(
+                'Track every penny you spend',
+                style: TextStyle(color: AppColors.grey),
+              ),
               const SizedBox(height: 28),
               AppTextField(label: 'Username', controller: _username),
               AppTextField(
@@ -62,9 +67,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     color: const Color(0xFFFDE8E8),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Text(_error,
-                      style: const TextStyle(
-                          color: AppColors.red, fontWeight: FontWeight.w600)),
+                  child: Text(
+                    _error,
+                    style: const TextStyle(
+                      color: AppColors.red,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               SizedBox(
                 width: double.infinity,
@@ -75,8 +84,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text('Demo account: ahmed / 1234',
-                  style: TextStyle(fontSize: 13, color: AppColors.grey)),
+              const Text(
+                'Demo account: ahmad / 1234',
+                style: TextStyle(fontSize: 13, color: AppColors.grey),
+              ),
             ],
           ),
         ),
