@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/question.dart';
 import '../theme.dart';
 
@@ -32,15 +33,20 @@ class ResultTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Question $number',
-              style: const TextStyle(fontSize: 12, color: AppColors.grey)),
+          Text(
+            'Question $number',
+            style: const TextStyle(fontSize: 12, color: AppColors.grey),
+          ),
           const SizedBox(height: 4),
-          Text(picked.name,
-              style:
-                  const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          Text(
+            picked.name,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
           const SizedBox(height: 2),
-          Text('instead of: ${other.name}',
-              style: const TextStyle(fontSize: 13, color: AppColors.grey)),
+          Text(
+            'instead of: ${other.name}',
+            style: const TextStyle(fontSize: 13, color: AppColors.grey),
+          ),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
